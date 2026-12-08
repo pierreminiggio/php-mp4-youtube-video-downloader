@@ -1,0 +1,50 @@
+<?php
+
+namespace PierreMiniggio\MP4YoutubeVideoDownloader\Tests\Source;
+
+use Exception;
+use PHPUnit\Framework\TestCase;
+use PierreMiniggio\MP4YoutubeVideoDownloader\Source\CommandResult;
+use PierreMiniggio\MP4YoutubeVideoDownloader\Source\YtDlpSource;
+use PierreMiniggio\MP4YoutubeVideoDownloader\Tests\Fakes\FakeCommandRunner;
+
+class YtDlpSourceTest extends TestCase
+{
+    public function testReturnsTheFirstUrlPrintedByYtDlp(): void
+    {
+        $runner = new FakeCommandRunner(new CommandResult(0, "https://rr1.googlevideo.com/a.mp4\nhttps://rr1.googlevideo.com/b.m4a\n", ''));
+        $source = new YtDlpSource($runner);
+
+        $this->assertSame('https://rr1.googlevideo.com/a.mp4', $source->find('https://www.youtube.com/watch?v=KIK3azN4w34'));
+    }
+
+    public function testPassesTheLinkAfterTheOptionTerminatorWithoutAShell(): void
+    {
+        $runner = new FakeCommandRunner(new CommandResult(0, "https://x\n", ''));
+        (new YtDlpSource($runner, '/opt/yt-dlp'))->find('https://www.youtube.com/watch?v=KIK3azN4w34');
+
+        $command = $runner->commands[0];
+        $this->assertSame('/opt/yt-dlp', $command[0]);
+        $this->assertContains('-g', $command);
+        $this->assertContains('--no-playlist', $command);
+        $this->assertSame('--', $command[count($command) - 2]);
+        $this->assertSame('https://www.youtube.com/watch?v=KIK3azN4w34', $command[count($command) - 1]);
+    }
+
+    public function testThrowsWithStderrOnFailure(): void
+    {
+        $runner = new FakeCommandRunner(new CommandResult(1, '', 'ERROR: Sign in to confirm you are not a bot'));
+
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage('Sign in to confirm');
+        (new YtDlpSource($runner))->find('KIK3azN4w34');
+    }
+
+    public function testThrowsWhenOutputIsNotAUrl(): void
+    {
+        $runner = new FakeCommandRunner(new CommandResult(0, "WARNING: something\n", ''));
+
+        $this->expectException(Exception::class);
+        (new YtDlpSource($runner))->find('KIK3azN4w34');
+    }
+}

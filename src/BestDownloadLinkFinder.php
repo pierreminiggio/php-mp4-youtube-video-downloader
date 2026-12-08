@@ -3,26 +3,48 @@
 namespace PierreMiniggio\MP4YoutubeVideoDownloader;
 
 use Exception;
-use PierreMiniggio\GithubActionRunStarterAndArtifactDownloader\GithubActionRunStarterAndArtifactDownloader;
-use PierreMiniggio\GithubActionRunStarterAndArtifactDownloader\GithubActionRunStarterAndArtifactDownloaderFactory;
+use PierreMiniggio\MP4YoutubeVideoDownloader\Source\DownloadLinkSource;
 use Throwable;
-use YouTube\Exception\VideoNotFoundException;
-use YouTube\YouTubeDownloader;
 
-class BestDownloadLinkFinder
+class BestDownloadLinkFinder implements LinkFinder
 {
+    /** @var DownloadLinkSource[] */
+    private array $sources;
 
-    private YouTubeDownloader $yt;
-    private ?Repository $yt1dApiGithubRepository;
-    private GithubActionRunStarterAndArtifactDownloader $githubActionRunStarterAndArtifactDownloader;
+    /** @var string[] */
+    private array $errors = [];
 
-    public function __construct(?Repository $yt1dApiGithubRepository = null)
+    /**
+     * @param DownloadLinkSource[]|Repository|null $sourcesOrYt1dRepository Sources to try in order, or (backward
+     *        compatible) the yt1d API repository to build the default sources with
+     */
+    public function __construct(array|Repository|null $sourcesOrYt1dRepository = null)
     {
-        $this->yt = new YouTubeDownloader();
-        $this->yt1dApiGithubRepository = $yt1dApiGithubRepository;
-        $this->githubActionRunStarterAndArtifactDownloader = (
-            new GithubActionRunStarterAndArtifactDownloaderFactory()
-        )->make();
+        $this->sources = is_array($sourcesOrYt1dRepository)
+            ? $sourcesOrYt1dRepository
+            : SourceFactory::makeDefault($sourcesOrYt1dRepository);
+    }
+
+    public function findAll(string $youtubeLink): iterable
+    {
+        $this->errors = [];
+
+        foreach ($this->sources as $source) {
+            try {
+                $link = $source->find($youtubeLink);
+            } catch (Throwable $e) {
+                $this->errors[] = $source->getName() . ': ' . $e->getMessage();
+
+                continue;
+            }
+
+            yield $link;
+        }
+    }
+
+    public function getErrors(): array
+    {
+        return $this->errors;
     }
 
     /**
@@ -30,67 +52,10 @@ class BestDownloadLinkFinder
      */
     public function find(string $youtubeLink): string
     {
-        // Try YouTubeDownloader
-        try {
-            $links = $this->yt->getDownloadLinks($youtubeLink);
-        } catch (VideoNotFoundException $e) {
-            $links = []; // Sometimes it can't find the video for some reason
-        } catch (Throwable $e) {
-            throw $e;
+        foreach ($this->findAll($youtubeLink) as $link) {
+            return $link;
         }
 
-        $bestFormat = 0;
-        $bestLink = null;
-
-        foreach ($links as $link) {
-            if (
-                strpos($link['format'], 'mp4') !== false
-                && strpos($link['format'], 'audio') !== false
-            ) {
-                $explodedFormat = explode(',', $link['format']);
-                $format = (int) substr(trim($explodedFormat[2]), 0, -1);
-                if ($format > $bestFormat) {
-                    $bestFormat = $format;
-                    $bestLink = $link['url'];
-                }
-            }
-        }
-
-        if ($bestLink !== null) {
-            return $bestLink;
-        }
-
-        // Try yt1d
-        if (! $this->yt1dApiGithubRepository) {
-            throw new Exception('yt1d API repository not set');
-        }
-
-        $artifacts = $this->githubActionRunStarterAndArtifactDownloader->runActionAndGetArtifacts(
-            token: $this->yt1dApiGithubRepository->token,
-            owner: $this->yt1dApiGithubRepository->owner,
-            repo: $this->yt1dApiGithubRepository->repo,
-            workflowIdOrWorkflowFileName: 'get-link.yml',
-            refreshTime: 60,
-            inputs: ['link' => $youtubeLink]
-        );
-
-        if (! $artifacts) {
-            throw new Exception('No artifact');
-        }
-
-        $artifact = $artifacts[0];
-
-        if (! file_exists($artifact)) {
-            throw new Exception('Artifact missing');
-        }
-
-        $downloadLink = trim(file_get_contents($artifact));
-        unlink($artifact);
-
-        if ($downloadLink) {
-            return $downloadLink;
-        }
-        
-        throw new Exception('Best link not found');
+        throw new Exception('No source found a link. ' . implode(' | ', $this->errors));
     }
 }
