@@ -52,6 +52,30 @@ $downloader = new Downloader(
 );
 ```
 
+## Command line (testing and debugging)
+
+Tries each source separately and prints its result, duration and error:
+
+```
+vendor/bin/mp4-youtube-download 'https://www.youtube.com/watch?v=KIK3azN4w34'
+vendor/bin/mp4-youtube-download KIK3azN4w34 --all -v          # every source, with stack traces
+vendor/bin/mp4-youtube-download KIK3azN4w34 --only=youtube-downloader -v
+vendor/bin/mp4-youtube-download KIK3azN4w34 --out=/tmp/video.mp4   # also download the file
+vendor/bin/mp4-youtube-download --list-sources
+vendor/bin/mp4-youtube-download --help
+```
+
+Example output :
+
+```
+[youtube-downloader] FAIL (223 ms) YouTube\Exception\YouTubeException: Page failed to load. HTTP error: ...
+[yt-dlp] OK (1840 ms) https://rr1---sn-xxx.googlevideo.com/videoplayback?...
+```
+
+Sources are configured with `--yt-dlp-binary`, `--cobalt-instance`, `--cobalt-key`, `--piped`, `--invidious` and
+`--yt1d=TOKEN:OWNER:REPO`. Secrets can come from the environment instead (`MP4YT_COBALT_INSTANCE`,
+`MP4YT_COBALT_KEY`, `MP4YT_YT1D`). Exit code: 0 success, 1 no source worked, 2 usage error.
+
 ## Tests
 
 ```

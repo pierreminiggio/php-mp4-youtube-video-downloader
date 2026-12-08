@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php
+
+foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $autoload) {
+    if (file_exists($autoload)) {
+        require $autoload;
+        break;
+    }
+}
+
+if (! class_exists(\PierreMiniggio\MP4YoutubeVideoDownloader\Cli\Application::class)) {
+    fwrite(STDERR, "Run composer install first.\n");
+    exit(2);
+}
+
+$env = array_filter([
+    'MP4YT_COBALT_INSTANCE' => getenv('MP4YT_COBALT_INSTANCE'),
+    'MP4YT_COBALT_KEY' => getenv('MP4YT_COBALT_KEY'),
+    'MP4YT_YT1D' => getenv('MP4YT_YT1D'),
+]);
+
+exit((new \PierreMiniggio\MP4YoutubeVideoDownloader\Cli\Application())->run(array_slice($argv, 1), $env));
