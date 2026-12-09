@@ -73,8 +73,9 @@ Example output :
 ```
 
 Sources are configured with `--yt-dlp-binary`, `--cobalt-instance`, `--cobalt-key`, `--piped`, `--invidious` and
-`--yt1d=TOKEN:OWNER:REPO`. Secrets can come from the environment instead (`MP4YT_COBALT_INSTANCE`,
-`MP4YT_COBALT_KEY`, `MP4YT_YT1D`). Exit code: 0 success, 1 no source worked, 2 usage error.
+`--yt1d=TOKEN:OWNER:REPO`. yt-dlp also accepts `--yt-dlp-cookies`, `--yt-dlp-proxy` and repeatable `--yt-dlp-arg`.
+Secrets can come from the environment instead (`MP4YT_COBALT_INSTANCE`, `MP4YT_COBALT_KEY`, `MP4YT_YT1D`,
+`MP4YT_YTDLP_COOKIES`, `MP4YT_YTDLP_PROXY`). Exit code: 0 success, 1 no source worked, 2 usage error.
 
 ## Tests
 

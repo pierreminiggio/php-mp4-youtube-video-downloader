@@ -23,7 +23,7 @@ class SourceFactory
     /**
      * Options (all optional) :
      *  - 'youtube-downloader' => false          disable the athlon1600 library source
-     *  - 'yt-dlp'             => false | ['binary' => '/path/to/yt-dlp']
+     *  - 'yt-dlp'             => false | ['binary' => '/path/to/yt-dlp', 'cookies' => '/path/cookies.txt', 'proxy' => 'http://host:port', 'args' => ['--extra', 'arg']]
      *  - 'cobalt'             => ['instance' => 'https://...', 'apiKey' => '...']  (disabled unless an instance is given)
      *  - 'piped'              => false | ['instances' => ['https://...']]
      *  - 'invidious'          => false | ['instances' => ['https://...']]
@@ -43,7 +43,11 @@ class SourceFactory
         }
 
         if (($options['yt-dlp'] ?? true) !== false) {
-            $sources[] = new YtDlpSource(new ProcCommandRunner(), $options['yt-dlp']['binary'] ?? 'yt-dlp');
+            $sources[] = new YtDlpSource(
+                new ProcCommandRunner(),
+                $options['yt-dlp']['binary'] ?? 'yt-dlp',
+                YtDlpSource::argumentsFromOptions(is_array($options['yt-dlp'] ?? null) ? $options['yt-dlp'] : [])
+            );
         }
 
         if (! empty($options['cobalt']['instance'])) {

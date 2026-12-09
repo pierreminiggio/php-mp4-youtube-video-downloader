@@ -6,8 +6,34 @@ use Exception;
 
 class YtDlpSource implements DownloadLinkSource
 {
-    public function __construct(private CommandRunner $runner, private string $binary = 'yt-dlp')
+    /**
+     * @param string[] $extraArguments Added to the yt-dlp command line (cookies, proxy...), see argumentsFromOptions()
+     */
+    public function __construct(
+        private CommandRunner $runner,
+        private string $binary = 'yt-dlp',
+        private array $extraArguments = []
+    ) {
+    }
+
+    /**
+     * @param array{cookies?: string, proxy?: string, args?: string[]} $options
+     *
+     * @return string[]
+     */
+    public static function argumentsFromOptions(array $options): array
     {
+        $arguments = [];
+
+        if (! empty($options['cookies'])) {
+            array_push($arguments, '--cookies', $options['cookies']);
+        }
+
+        if (! empty($options['proxy'])) {
+            array_push($arguments, '--proxy', $options['proxy']);
+        }
+
+        return array_merge($arguments, $options['args'] ?? []);
     }
 
     public function getName(): string
@@ -17,16 +43,17 @@ class YtDlpSource implements DownloadLinkSource
 
     public function find(string $youtubeLink): string
     {
-        $result = $this->runner->run([
+        $result = $this->runner->run(array_merge([
             $this->binary,
             '-g',
             '--no-playlist',
             '--no-warnings',
             '-f',
             'best[ext=mp4][height<=1080]/best[ext=mp4]/best',
+        ], $this->extraArguments, [
             '--',
             $youtubeLink,
-        ]);
+        ]));
 
         if ($result->exitCode !== 0) {
             throw new Exception('yt-dlp exited with ' . $result->exitCode . ': ' . $this->errorMessage($result->stderr));

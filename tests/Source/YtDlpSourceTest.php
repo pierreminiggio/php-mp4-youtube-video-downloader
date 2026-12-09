@@ -63,4 +63,31 @@ class YtDlpSourceTest extends TestCase
             $this->assertSame(false, strpos($e->getMessage(), 'DeprecationWarning') !== false);
         }
     }
+
+    public function testExtraArgumentsAreInsertedBeforeTheOptionTerminator(): void
+    {
+        $runner = new FakeCommandRunner(new CommandResult(0, "https://x\n", ''));
+        (new YtDlpSource($runner, 'yt-dlp', ['--cookies', '/c.txt', '--proxy', 'http://p:1']))->find('KIK3azN4w34');
+
+        $command = $runner->commands[0];
+        $cookies = array_search('--cookies', $command, true);
+
+        $this->assertSame('/c.txt', $command[$cookies + 1]);
+        $this->assertSame(true, $cookies < array_search('--', $command, true));
+        $this->assertSame('KIK3azN4w34', $command[count($command) - 1]);
+    }
+
+    public function testArgumentsFromOptions(): void
+    {
+        $this->assertSame(
+            ['--cookies', '/c.txt', '--proxy', 'http://p:1', '--extractor-args', 'youtube:player_client=web'],
+            YtDlpSource::argumentsFromOptions([
+                'binary' => '/ignored',
+                'cookies' => '/c.txt',
+                'proxy' => 'http://p:1',
+                'args' => ['--extractor-args', 'youtube:player_client=web'],
+            ])
+        );
+        $this->assertSame([], YtDlpSource::argumentsFromOptions([]));
+    }
 }

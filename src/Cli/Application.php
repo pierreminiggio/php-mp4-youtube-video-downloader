@@ -211,6 +211,9 @@ Options:
   --all                    Keep going after the first success (compare all sources)
   -v, --verbose            Show the stack trace of failures
   --yt-dlp-binary=PATH     yt-dlp binary (default: yt-dlp from the PATH)
+  --yt-dlp-cookies=PATH    Netscape cookies.txt passed to yt-dlp (needed when YouTube asks to "confirm you're not a bot")
+  --yt-dlp-proxy=URL       Proxy used by yt-dlp (e.g. http://user:pass@host:port)
+  --yt-dlp-arg=ARG         Extra yt-dlp argument, repeatable (e.g. --yt-dlp-arg=--sleep-requests --yt-dlp-arg=2)
   --cobalt-instance=URL    Enable the cobalt source with this instance
   --cobalt-key=KEY         cobalt API key
   --piped=URL,URL          Piped API instances
@@ -219,7 +222,7 @@ Options:
   -h, --help               Show this help
 
 Environment (keeps secrets out of the shell history):
-  MP4YT_COBALT_INSTANCE, MP4YT_COBALT_KEY, MP4YT_YT1D
+  MP4YT_COBALT_INSTANCE, MP4YT_COBALT_KEY, MP4YT_YT1D, MP4YT_YTDLP_COOKIES, MP4YT_YTDLP_PROXY
 
 Exit codes: 0 success, 1 no source worked, 2 usage error.
 

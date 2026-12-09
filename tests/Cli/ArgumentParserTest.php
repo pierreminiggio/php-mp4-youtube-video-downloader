@@ -108,4 +108,37 @@ class ArgumentParserTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         ArgumentParser::parse(['KIK3azN4w34', 'another']);
     }
+
+    public function testYtDlpOptionsAreMergedWhateverTheOrder(): void
+    {
+        $args = ArgumentParser::parse([
+            'KIK3azN4w34',
+            '--yt-dlp-cookies=/etc/cookies.txt',
+            '--yt-dlp-binary=/usr/local/bin/yt-dlp',
+            '--yt-dlp-proxy=http://p.example:8080',
+            '--yt-dlp-arg=--sleep-requests',
+            '--yt-dlp-arg=2',
+        ]);
+
+        $options = $args->sourceOptions['yt-dlp'];
+        ksort($options);
+
+        $this->assertSame([
+            'args' => ['--sleep-requests', '2'],
+            'binary' => '/usr/local/bin/yt-dlp',
+            'cookies' => '/etc/cookies.txt',
+            'proxy' => 'http://p.example:8080',
+        ], $options);
+    }
+
+    public function testYtDlpCookiesAndProxyCanComeFromTheEnvironment(): void
+    {
+        $args = ArgumentParser::parse(['KIK3azN4w34'], [
+            'MP4YT_YTDLP_COOKIES' => '/etc/cookies.txt',
+            'MP4YT_YTDLP_PROXY' => 'http://u:p@p.example:8080',
+        ]);
+
+        $this->assertSame('/etc/cookies.txt', $args->sourceOptions['yt-dlp']['cookies']);
+        $this->assertSame('http://u:p@p.example:8080', $args->sourceOptions['yt-dlp']['proxy']);
+    }
 }

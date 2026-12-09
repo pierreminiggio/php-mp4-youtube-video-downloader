@@ -18,6 +18,15 @@ class ArgumentParser
         $arguments = new Arguments();
         $cobalt = [];
         $yt1d = $env['MP4YT_YT1D'] ?? null;
+        $ytDlp = [];
+
+        if (! empty($env['MP4YT_YTDLP_COOKIES'])) {
+            $ytDlp['cookies'] = $env['MP4YT_YTDLP_COOKIES'];
+        }
+
+        if (! empty($env['MP4YT_YTDLP_PROXY'])) {
+            $ytDlp['proxy'] = $env['MP4YT_YTDLP_PROXY'];
+        }
 
         if (! empty($env['MP4YT_COBALT_INSTANCE'])) {
             $cobalt['instance'] = $env['MP4YT_COBALT_INSTANCE'];
@@ -52,7 +61,16 @@ class ArgumentParser
                         $arguments->skip = self::list($value);
                         break;
                     case 'yt-dlp-binary':
-                        $arguments->sourceOptions['yt-dlp'] = ['binary' => $value];
+                        $ytDlp['binary'] = $value;
+                        break;
+                    case 'yt-dlp-cookies':
+                        $ytDlp['cookies'] = $value;
+                        break;
+                    case 'yt-dlp-proxy':
+                        $ytDlp['proxy'] = $value;
+                        break;
+                    case 'yt-dlp-arg':
+                        $ytDlp['args'][] = $value;
                         break;
                     case 'cobalt-instance':
                         $cobalt['instance'] = $value;
@@ -77,6 +95,10 @@ class ArgumentParser
             } else {
                 throw new InvalidArgumentException('Unexpected argument: ' . $arg);
             }
+        }
+
+        if ($ytDlp) {
+            $arguments->sourceOptions['yt-dlp'] = $ytDlp;
         }
 
         if ($cobalt) {

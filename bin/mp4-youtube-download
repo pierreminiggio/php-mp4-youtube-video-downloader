@@ -17,6 +17,8 @@ $env = array_filter([
     'MP4YT_COBALT_INSTANCE' => getenv('MP4YT_COBALT_INSTANCE'),
     'MP4YT_COBALT_KEY' => getenv('MP4YT_COBALT_KEY'),
     'MP4YT_YT1D' => getenv('MP4YT_YT1D'),
+    'MP4YT_YTDLP_COOKIES' => getenv('MP4YT_YTDLP_COOKIES'),
+    'MP4YT_YTDLP_PROXY' => getenv('MP4YT_YTDLP_PROXY'),
 ]);
 
 exit((new \PierreMiniggio\MP4YoutubeVideoDownloader\Cli\Application())->run(array_slice($argv, 1), $env));
