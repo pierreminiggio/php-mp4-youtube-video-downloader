@@ -47,4 +47,20 @@ class YtDlpSourceTest extends TestCase
         $this->expectException(Exception::class);
         (new YtDlpSource($runner))->find('KIK3azN4w34');
     }
+
+    public function testErrorMessageShowsTheErrorLineInsteadOfPythonWarnings(): void
+    {
+        $stderr = "DeprecationWarning: Support for Python version 3.6 has been deprecated.\n"
+            . "                    You will no longer receive updates on this version!\n"
+            . "ERROR: [youtube] ulkKwY6j2Qk: This video is unavailable\n";
+        $runner = new FakeCommandRunner(new CommandResult(1, '', $stderr));
+
+        try {
+            (new YtDlpSource($runner))->find('ulkKwY6j2Qk');
+            $this->fail('An exception was expected');
+        } catch (Exception $e) {
+            $this->assertStringContainsString('This video is unavailable', $e->getMessage());
+            $this->assertSame(false, strpos($e->getMessage(), 'DeprecationWarning') !== false);
+        }
+    }
 }

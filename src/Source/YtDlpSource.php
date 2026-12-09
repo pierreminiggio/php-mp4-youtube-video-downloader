@@ -29,7 +29,7 @@ class YtDlpSource implements DownloadLinkSource
         ]);
 
         if ($result->exitCode !== 0) {
-            throw new Exception('yt-dlp exited with ' . $result->exitCode . ': ' . trim($result->stderr));
+            throw new Exception('yt-dlp exited with ' . $result->exitCode . ': ' . $this->errorMessage($result->stderr));
         }
 
         foreach (preg_split('/\R/', $result->stdout) as $line) {
@@ -41,5 +41,19 @@ class YtDlpSource implements DownloadLinkSource
         }
 
         throw new Exception('yt-dlp printed no url');
+    }
+
+    /** Shows the "ERROR:" lines only : yt-dlp's stderr is often full of warnings (old Python, deprecations...) */
+    private function errorMessage(string $stderr): string
+    {
+        $errors = [];
+
+        foreach (preg_split('/\R/', $stderr) as $line) {
+            if (strpos(trim($line), 'ERROR:') === 0) {
+                $errors[] = trim($line);
+            }
+        }
+
+        return $errors ? implode(' ', $errors) : trim($stderr);
     }
 }

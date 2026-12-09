@@ -11,7 +11,7 @@ We use TDD to develop features and fix bugs:
 3. Refactor while keeping the tests green.
 
 Never write production code without a failing test that justifies it. Tests must not hit the network or
-run external programs: depend on the small interfaces (`HttpClient`, `CommandRunner`, `FileFetcher`,
+run external programs (the only exception is `ProcCommandRunner`, a thin adapter tested with the PHP binary itself): depend on the small interfaces (`HttpClient`, `CommandRunner`, `FileFetcher`,
 `LinkFinder`, `DownloadLinkSource`) and use the fakes in `tests/Fakes/`.
 
 Run the tests with:
