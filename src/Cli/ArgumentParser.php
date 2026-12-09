@@ -69,6 +69,16 @@ class ArgumentParser
                     case 'yt-dlp-proxy':
                         $ytDlp['proxy'] = $value;
                         break;
+                    case 'yt-dlp-max-height':
+                        if (! ctype_digit($value)) {
+                            throw new InvalidArgumentException('--yt-dlp-max-height expects a number');
+                        }
+
+                        $ytDlp['max-height'] = (int) $value;
+                        break;
+                    case 'yt-dlp-js-runtimes':
+                        $ytDlp['js-runtimes'] = $value;
+                        break;
                     case 'yt-dlp-arg':
                         $ytDlp['args'][] = $value;
                         break;

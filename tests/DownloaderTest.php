@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use PierreMiniggio\MP4YoutubeVideoDownloader\BestDownloadLinkFinder;
 use PierreMiniggio\MP4YoutubeVideoDownloader\Downloader;
 use PierreMiniggio\MP4YoutubeVideoDownloader\FileFetcher;
+use PierreMiniggio\MP4YoutubeVideoDownloader\Tests\Fakes\FakeFileSource;
 use PierreMiniggio\MP4YoutubeVideoDownloader\Tests\Fakes\FakeSource;
 
 class DownloaderTest extends TestCase
@@ -107,5 +108,43 @@ class DownloaderTest extends TestCase
         $this->expectException(Exception::class);
         $this->expectExceptionMessage('a: boom');
         (new Downloader(null, $finder, $this->fetcher()))->download('KIK3azN4w34', $this->dir . DIRECTORY_SEPARATOR . 'v.mp4');
+    }
+
+    public function testFileSourcesAreTriedBeforeTheLinkSources(): void
+    {
+        $fetcher = $this->fetcher();
+        $finder = new BestDownloadLinkFinder([new FakeSource('a', 'https://a')]);
+        $target = $this->dir . DIRECTORY_SEPARATOR . 'video.mp4';
+
+        (new Downloader(null, $finder, $fetcher, [], [new FakeFileSource('merge')]))->download('KIK3azN4w34', $target);
+
+        $this->assertSame('merged by merge', file_get_contents($target));
+        $this->assertSame([], $fetcher->fetched);
+    }
+
+    public function testFallsBackToTheLinkSourcesWhenAFileSourceFails(): void
+    {
+        $fetcher = $this->fetcher();
+        $finder = new BestDownloadLinkFinder([new FakeSource('a', 'https://a')]);
+        $target = $this->dir . DIRECTORY_SEPARATOR . 'video.mp4';
+
+        (new Downloader(null, $finder, $fetcher, [], [new FakeFileSource('merge', 'ffmpeg not found')]))->download('KIK3azN4w34', $target);
+
+        $this->assertSame(['https://a'], $fetcher->fetched);
+        $this->assertSame('video from https://a', file_get_contents($target));
+    }
+
+    public function testTheErrorListsFileSourceFailuresToo(): void
+    {
+        $finder = new BestDownloadLinkFinder([new FakeSource('a', null, 'boom')]);
+
+        try {
+            (new Downloader(null, $finder, $this->fetcher(), [], [new FakeFileSource('merge', 'ffmpeg not found')]))
+                ->download('KIK3azN4w34', $this->dir . DIRECTORY_SEPARATOR . 'v.mp4');
+            $this->fail('An exception was expected');
+        } catch (Exception $e) {
+            $this->assertStringContainsString('merge: ffmpeg not found', $e->getMessage());
+            $this->assertStringContainsString('a: boom', $e->getMessage());
+        }
     }
 }

@@ -6,6 +6,7 @@ use Exception;
 use PHPUnit\Framework\TestCase;
 use PierreMiniggio\MP4YoutubeVideoDownloader\Source\YoutubeDownloaderSource;
 use YouTube\DownloadOptions;
+use YouTube\Exception\VideoNotFoundException;
 use YouTube\Models\StreamFormat;
 use YouTube\YouTubeDownloader;
 
@@ -78,5 +79,23 @@ class YoutubeDownloaderSourceTest extends TestCase
     public function testNameIsStable(): void
     {
         $this->assertSame('youtube-downloader', (new YoutubeDownloaderSource($this->downloaderReturning([])))->getName());
+    }
+
+    public function testVideoNotFoundIsExplainedAsAnEmptyPageFromYoutube(): void
+    {
+        $yt = new class extends YouTubeDownloader {
+            public function getDownloadLinks(string $video_id, array $extra = []): DownloadOptions
+            {
+                throw new VideoNotFoundException();
+            }
+        };
+
+        try {
+            (new YoutubeDownloaderSource($yt))->find('KIK3azN4w34');
+            $this->fail('An exception was expected');
+        } catch (Exception $e) {
+            $this->assertStringContainsString('empty page', $e->getMessage());
+            $this->assertStringContainsString('blocking', $e->getMessage());
+        }
     }
 }

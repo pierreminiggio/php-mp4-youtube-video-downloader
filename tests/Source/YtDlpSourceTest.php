@@ -89,5 +89,9 @@ class YtDlpSourceTest extends TestCase
             ])
         );
         $this->assertSame([], YtDlpSource::argumentsFromOptions([]));
+        $this->assertSame(
+            ['--js-runtimes', 'deno:/usr/local/bin/deno'],
+            YtDlpSource::argumentsFromOptions(['js-runtimes' => 'deno:/usr/local/bin/deno'])
+        );
     }
 }

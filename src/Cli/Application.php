@@ -7,6 +7,7 @@ use InvalidArgumentException;
 use PierreMiniggio\MP4YoutubeVideoDownloader\CurlFileFetcher;
 use PierreMiniggio\MP4YoutubeVideoDownloader\FileFetcher;
 use PierreMiniggio\MP4YoutubeVideoDownloader\Source\DownloadLinkSource;
+use PierreMiniggio\MP4YoutubeVideoDownloader\Source\FileDownloadSource;
 use PierreMiniggio\MP4YoutubeVideoDownloader\SourceFactory;
 use Throwable;
 
@@ -18,6 +19,8 @@ class Application
 {
     /** @var callable(Arguments): DownloadLinkSource[] */
     private $sourcesFactory;
+    /** @var callable(Arguments): FileDownloadSource[] */
+    private $fileSourcesFactory;
     private FileFetcher $fetcher;
     /** @var resource */
     private $out;
@@ -31,16 +34,20 @@ class Application
      * @param resource|null $out
      * @param resource|null $err
      * @param callable(): float|null $clock Seconds, injectable to test durations
+     * @param callable(Arguments): FileDownloadSource[]|null $fileSourcesFactory
      */
     public function __construct(
         ?callable $sourcesFactory = null,
         ?FileFetcher $fetcher = null,
         $out = null,
         $err = null,
-        ?callable $clock = null
+        ?callable $clock = null,
+        ?callable $fileSourcesFactory = null
     ) {
         $this->sourcesFactory = $sourcesFactory
             ?? fn (Arguments $arguments): array => SourceFactory::makeDefault($arguments->yt1d, $arguments->sourceOptions);
+        $this->fileSourcesFactory = $fileSourcesFactory
+            ?? fn (Arguments $arguments): array => SourceFactory::makeFileSources($arguments->sourceOptions);
         $this->fetcher = $fetcher ?? new CurlFileFetcher();
         $this->out = $out ?? STDOUT;
         $this->err = $err ?? STDERR;
@@ -68,9 +75,10 @@ class Application
         }
 
         $sources = ($this->sourcesFactory)($arguments);
+        $fileSources = ($this->fileSourcesFactory)($arguments);
 
         if ($arguments->listSources) {
-            foreach ($sources as $source) {
+            foreach (array_merge($fileSources, $sources) as $source) {
                 $this->write($this->out, $source->getName() . "\n");
             }
 
@@ -83,27 +91,68 @@ class Application
             return 2;
         }
 
-        $available = array_map(fn (DownloadLinkSource $source): string => $source->getName(), $sources);
-        $selected = array_values(array_filter($sources, function (DownloadLinkSource $source) use ($arguments): bool {
+        $isSelected = function ($source) use ($arguments): bool {
             return (! $arguments->only || in_array($source->getName(), $arguments->only, true))
                 && ! in_array($source->getName(), $arguments->skip, true);
-        }));
+        };
+        $available = array_map(fn ($source): string => $source->getName(), array_merge($fileSources, $sources));
+        $selectedFiles = array_values(array_filter($fileSources, $isSelected));
+        $selected = array_values(array_filter($sources, $isSelected));
 
-        if (! $selected) {
+        if (! $selected && ! $selectedFiles) {
             $this->write($this->err, 'No source selected. Available: ' . implode(', ', $available) . "\n");
 
             return 2;
         }
 
-        return $this->trySources($arguments, $selected);
+        return $this->trySources($arguments, $selected, $selectedFiles);
     }
 
     /**
      * @param DownloadLinkSource[] $sources
+     * @param FileDownloadSource[] $fileSources Tried first, like the Downloader does
      */
-    private function trySources(Arguments $arguments, array $sources): int
+    private function trySources(Arguments $arguments, array $sources, array $fileSources = []): int
     {
         $found = false;
+
+        foreach ($fileSources as $fileSource) {
+            $name = $fileSource->getName();
+
+            if ($arguments->out === null) {
+                $this->write($this->out, sprintf("[%s] SKIP downloads the file itself, use --out=PATH to try it\n", $name));
+
+                continue;
+            }
+
+            $folder = dirname($arguments->out);
+
+            if ($folder !== '' && $folder !== '.' && ! is_dir($folder)) {
+                mkdir($folder, 0777, true);
+            }
+
+            $start = ($this->clock)();
+
+            try {
+                $fileSource->download($arguments->url, $arguments->out);
+            } catch (Throwable $e) {
+                $this->write($this->out, sprintf(
+                    "[%s] FAIL (%d ms) %s: %s\n%s",
+                    $name,
+                    $this->elapsed($start),
+                    get_class($e),
+                    $e->getMessage(),
+                    $arguments->verbose ? $this->trace($e) : ''
+                ));
+
+                continue;
+            }
+
+            $this->write($this->out, sprintf("[%s] OK (%d ms)\n", $name, $this->elapsed($start)));
+            $this->write($this->out, sprintf("Saved to %s (%s)\n", $arguments->out, $name));
+
+            return 0;
+        }
 
         foreach ($sources as $source) {
             $name = $source->getName();
@@ -201,7 +250,7 @@ Usage:
   mp4-youtube-download <youtube-link-or-id> [options]
   mp4-youtube-download --list-sources
 
-Tries every source one by one and prints the result, duration and error of each.
+Tries every source one by one (the ones writing the file themselves first, they need --out) and prints the result, duration and error of each.
 Stops at the first success unless --all is given.
 
 Options:
@@ -213,6 +262,8 @@ Options:
   --yt-dlp-binary=PATH     yt-dlp binary (default: yt-dlp from the PATH)
   --yt-dlp-cookies=PATH    Netscape cookies.txt passed to yt-dlp (needed when YouTube asks to "confirm you're not a bot")
   --yt-dlp-proxy=URL       Proxy used by yt-dlp (e.g. http://user:pass@host:port)
+  --yt-dlp-max-height=N    Max video height of the yt-dlp-merge source (default 1080)
+  --yt-dlp-js-runtimes=V   JavaScript runtime for yt-dlp, e.g. deno:/usr/local/bin/deno (needed under cron)
   --yt-dlp-arg=ARG         Extra yt-dlp argument, repeatable (e.g. --yt-dlp-arg=--sleep-requests --yt-dlp-arg=2)
   --cobalt-instance=URL    Enable the cobalt source with this instance
   --cobalt-key=KEY         cobalt API key

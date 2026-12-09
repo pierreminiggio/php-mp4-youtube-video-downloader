@@ -3,29 +3,36 @@
 namespace PierreMiniggio\MP4YoutubeVideoDownloader;
 
 use Exception;
+use PierreMiniggio\MP4YoutubeVideoDownloader\Source\FileDownloadSource;
 
 class Downloader
 {
     private LinkFinder $finder;
     private FileFetcher $fetcher;
+    /** @var FileDownloadSource[] */
+    private array $fileSources;
 
     /**
      * @param array $sourceOptions See SourceFactory::makeDefault() (ignored when a finder is given)
+     * @param FileDownloadSource[]|null $fileSources Sources writing the file themselves, tried first.
+     *        Default : SourceFactory::makeFileSources() (none when a finder is given)
      */
     public function __construct(
         ?Repository $yt1dApiGithubRepository = null,
         ?LinkFinder $finder = null,
         ?FileFetcher $fetcher = null,
-        array $sourceOptions = []
+        array $sourceOptions = [],
+        ?array $fileSources = null
     ) {
         $this->finder = $finder ?? new BestDownloadLinkFinder(
             SourceFactory::makeDefault($yt1dApiGithubRepository, $sourceOptions)
         );
         $this->fetcher = $fetcher ?? new CurlFileFetcher();
+        $this->fileSources = $fileSources ?? ($finder === null ? SourceFactory::makeFileSources($sourceOptions) : []);
     }
 
     /**
-     * Tries every link every source can provide until one of them is downloaded completely.
+     * Tries the file sources, then every link every source can provide, until one of them is downloaded completely.
      *
      * @throws Exception
      */
@@ -34,6 +41,16 @@ class Downloader
         $this->createFoldersIfNeeded($fileName);
 
         $downloadErrors = [];
+
+        foreach ($this->fileSources as $fileSource) {
+            try {
+                $fileSource->download($youtubeLink, $fileName);
+
+                return;
+            } catch (Exception $e) {
+                $downloadErrors[] = $fileSource->getName() . ': ' . $e->getMessage();
+            }
+        }
 
         foreach ($this->finder->findAll($youtubeLink) as $fileUrl) {
             try {

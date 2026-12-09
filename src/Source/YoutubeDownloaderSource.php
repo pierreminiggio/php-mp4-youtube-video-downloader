@@ -3,6 +3,7 @@
 namespace PierreMiniggio\MP4YoutubeVideoDownloader\Source;
 
 use Exception;
+use YouTube\Exception\VideoNotFoundException;
 use YouTube\Models\StreamFormat;
 use YouTube\YouTubeDownloader;
 
@@ -26,7 +27,16 @@ class YoutubeDownloaderSource implements DownloadLinkSource
 
     public function find(string $youtubeLink): string
     {
-        $formats = $this->yt->getDownloadLinks($youtubeLink)->getCombinedFormats();
+        try {
+            $formats = $this->yt->getDownloadLinks($youtubeLink)->getCombinedFormats();
+        } catch (VideoNotFoundException $e) {
+            throw new Exception(
+                'YouTube returned an empty page (it is probably blocking this server\'s IP with its bot detection), '
+                . 'the video is not necessarily missing',
+                0,
+                $e
+            );
+        }
 
         $bestHeight = -1;
         $bestUrl = null;

@@ -141,4 +141,18 @@ class ArgumentParserTest extends TestCase
         $this->assertSame('/etc/cookies.txt', $args->sourceOptions['yt-dlp']['cookies']);
         $this->assertSame('http://u:p@p.example:8080', $args->sourceOptions['yt-dlp']['proxy']);
     }
+
+    public function testYtDlpMaxHeightAndJsRuntimes(): void
+    {
+        $args = ArgumentParser::parse(['KIK3azN4w34', '--yt-dlp-max-height=720', '--yt-dlp-js-runtimes=deno:/usr/local/bin/deno']);
+
+        $this->assertSame(720, $args->sourceOptions['yt-dlp']['max-height']);
+        $this->assertSame('deno:/usr/local/bin/deno', $args->sourceOptions['yt-dlp']['js-runtimes']);
+    }
+
+    public function testRejectsANonNumericMaxHeight(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        ArgumentParser::parse(['KIK3azN4w34', '--yt-dlp-max-height=big']);
+    }
 }

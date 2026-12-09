@@ -7,6 +7,8 @@ use PHPUnit\Framework\TestCase;
 use PierreMiniggio\MP4YoutubeVideoDownloader\Cli\Application;
 use PierreMiniggio\MP4YoutubeVideoDownloader\Cli\Arguments;
 use PierreMiniggio\MP4YoutubeVideoDownloader\FileFetcher;
+use PierreMiniggio\MP4YoutubeVideoDownloader\Source\FileDownloadSource;
+use PierreMiniggio\MP4YoutubeVideoDownloader\Tests\Fakes\FakeFileSource;
 use PierreMiniggio\MP4YoutubeVideoDownloader\Tests\Fakes\FakeSource;
 
 class ApplicationTest extends TestCase
@@ -29,7 +31,8 @@ class ApplicationTest extends TestCase
     }
 
     /** @return array{0: int, 1: string, 2: string} exit code, stdout, stderr */
-    private function runCli(array $args, array $sources, ?FileFetcher $fetcher = null): array
+    /** @param FileDownloadSource[] $fileSources */
+    private function runCli(array $args, array $sources, ?FileFetcher $fetcher = null, array $fileSources = []): array
     {
         $out = fopen('php://memory', 'w+');
         $err = fopen('php://memory', 'w+');
@@ -43,7 +46,8 @@ class ApplicationTest extends TestCase
                 $tick += 0.05;
 
                 return $tick;
-            }
+            },
+            fn (Arguments $arguments): array => $fileSources
         );
 
         $code = $app->run($args);
@@ -216,5 +220,63 @@ class ApplicationTest extends TestCase
 
         $this->assertSame(1, $code);
         $this->assertSame(false, file_exists($target));
+    }
+
+    public function testFileSourcesAreSkippedWithoutOut(): void
+    {
+        $file = new FakeFileSource('merge');
+        [$code, $out] = $this->runCli(['KIK3azN4w34'], [new FakeSource('a', 'https://a')], null, [$file]);
+
+        $this->assertSame(0, $code);
+        $this->assertSame(0, $file->calls);
+        $this->assertStringContainsString('[merge] SKIP', $out);
+        $this->assertStringContainsString('--out', $out);
+        $this->assertStringContainsString('[a] OK', $out);
+    }
+
+    public function testFileSourcesRunFirstAndSaveWithOut(): void
+    {
+        $link = new FakeSource('a', 'https://a');
+        $target = $this->dir . DIRECTORY_SEPARATOR . 'v.mp4';
+        [$code, $out] = $this->runCli(['KIK3azN4w34', '--out=' . $target], [$link], $this->fetcher(), [new FakeFileSource('merge')]);
+
+        $this->assertSame(0, $code);
+        $this->assertSame(0, $link->calls);
+        $this->assertStringContainsString('[merge] OK', $out);
+        $this->assertStringContainsString('Saved to ' . $target . ' (merge)', $out);
+        $this->assertSame('merged by merge', file_get_contents($target));
+    }
+
+    public function testFallsBackToLinkSourcesWhenTheFileSourceFails(): void
+    {
+        $target = $this->dir . DIRECTORY_SEPARATOR . 'v.mp4';
+        [$code, $out] = $this->runCli(
+            ['KIK3azN4w34', '--out=' . $target],
+            [new FakeSource('a', 'https://a')],
+            $this->fetcher(),
+            [new FakeFileSource('merge', 'ffmpeg not found')]
+        );
+
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString('[merge] FAIL', $out);
+        $this->assertStringContainsString('ffmpeg not found', $out);
+        $this->assertStringContainsString('Saved to ' . $target . ' (a)', $out);
+    }
+
+    public function testOnlyAndSkipApplyToFileSourcesToo(): void
+    {
+        $file = new FakeFileSource('merge');
+        $target = $this->dir . DIRECTORY_SEPARATOR . 'v.mp4';
+
+        $this->runCli(['KIK3azN4w34', '--out=' . $target, '--skip=merge'], [new FakeSource('a', 'https://a')], $this->fetcher(), [$file]);
+
+        $this->assertSame(0, $file->calls);
+    }
+
+    public function testListSourcesIncludesFileSourcesFirst(): void
+    {
+        [, $out] = $this->runCli(['--list-sources'], [new FakeSource('a', null)], null, [new FakeFileSource('merge')]);
+
+        $this->assertSame("merge\na\n", $out);
     }
 }
